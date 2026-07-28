@@ -6,6 +6,9 @@ library (terra)
 ### import Env. rasters
 
 ### preprossessing raster data. crop, mask (with buffer to avoid missing data for point on borders),
+
+# aggrigate in 10 km
+
 # scale 
 
 ## vif
@@ -16,7 +19,7 @@ library (terra)
 
 
 
-#### Load final selected env. data
+### Load final selected env. data (masked, aggrigated and scaled rasters)
 
 env_path <- "D:/R_projects/DL_Ecography/data/raster_sca"
 
@@ -52,6 +55,7 @@ length(occ$species)
 
 library(dplyr)
 
+#remove sp with occ <5
 occ_fil <- occ %>%
   group_by(species) %>%
   filter(n() >= 5) %>%
@@ -98,7 +102,7 @@ community <- function(x,
 }
 
 # ------------------------------------------
-#creatign site/species matrix
+#creatign site-species matrix
 
 community_end <- community(occ_fil,
 species = "species", occ = "occ", 
@@ -137,13 +141,37 @@ sum(is.na(pred_end))
 
 #------------------------------------- KDE ----------------------------------
 
+
+occ_fil_sf <- st_as_sf(occ_fil, coords = c("x", "y"), crs = 4326)  
+
+
+# get the largest extent of the region
+#bio1<- terra::rast ("D:\\Thesis\\Endemic\\SDM_endemic\\raster_ir_1km\\bio1")
+#as a pettern raster in 1 km resolution
+
+yext <- (ext(bio1)[4] - ext(bio1)[3]) / 5  # y range
+xext <- (ext(bio1)[2] - ext(bio1)[1]) / 5  # x range
+max_ext <- max(c(yext, xext))  # Maximum extent
+
+
+
+kde_rs <- spatialEco::sp.kde(x = occ_fil_sf,
+                               bw = round(max_ext, 2),
+                               ref = bio1,
+                               res = 0.008333333,
+                               standardize = TRUE,
+                               scale.factor = 10000)
+
+#write raster
+
+#load the creted KDE
 kde <- raster::raster("D:\\Thesis\\Endemic\\SDM_endemic\\HSDM\\kde_rs.tif")
 
 
-#------------------------------------------------------------
+#-------------------------------------------------------------------------------
 
+# Generate background points 
 
-# Generate background points ONCE
 set.seed(123)  # Set seed for reproducibility
 bg_points <- dismo::randomPoints(kde, n = 10000, prob = TRUE)
 bg_data_template <- data.frame(x = bg_points[, 1], y = bg_points[, 2], occ = 0)
@@ -274,7 +302,7 @@ sp_cv <- cv_spatial(
   x = pts,
   r = env_sca,
   k = 5,
-  size = 200000,      # 200 km
+  size = 300000,      # 200 km
   selection = "systematic",
   iteration = 100
 )
