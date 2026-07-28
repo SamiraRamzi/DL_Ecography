@@ -1,0 +1,206 @@
+
+
+
+library (terra)
+
+### import Env. rasters
+
+### preprossessing raster data. crop, mask (with buffer to avoid missing data for point on borders),
+# scale 
+
+## vif
+
+## MESS
+
+### 
+
+
+
+#### Load final selected env. data
+
+env_path <- "D:/R_projects/DL_Ecography/data/raster_sca"
+
+
+env_files <- list.files(env_path, pattern = "\\.tif$", full.names = TRUE)
+
+length (env_files)
+
+env_sca <- lapply(env_files, rast)
+env_sca <- rast (env_sca)
+
+
+names(env_sca) <- tools::file_path_sans_ext(basename(env_files))
+names(env_sca)
+
+names(env_sca)[8] <- "north" 
+
+names(env_sca)
+
+
+
+
+
+### species data
+
+occ <- read.csv("data/data_End_LF.csv")
+
+head(occ)
+
+length(unique(occ$species))
+
+length(occ$species)
+
+library(dplyr)
+
+occ_fil <- occ %>%
+  group_by(species) %>%
+  filter(n() >= 5) %>%
+  ungroup()
+
+#
+
+length(unique(occ_fil$species))
+
+#aggregated into a ~10 km resolution grid
+
+cell_numbers <- cellFromXY(env_sca$bio15, cbind(occ_fil$x, occ_fil$y)) # Get the cell numbers
+
+cell_centers <- xyFromCell(env_sca$bio15, cell_numbers) # Get the center coordinates
+
+# Add the new coordinates to the data frame
+occ_fil$new_x <- cell_centers[,1]
+occ_fil$new_y <- cell_centers[,2]
+
+occ_fil$occ <- 1
+
+
+## --------------------------------------------community function
+community <- function(x,
+                      species = "spid",
+                      occ = "occ",
+                      xcoord = "x",
+                      ycoord = "y") {
+
+  # Keep only required columns
+  df <- x[, c(xcoord, ycoord, species, occ)]
+
+  # Convert to community matrix
+  comm <- df %>%
+    tidyr::pivot_wider(
+      id_cols = c(all_of(xcoord), all_of(ycoord)),
+      names_from = all_of(species),
+      values_from = all_of(occ),
+      values_fill = 0,
+      values_fn = max      # if a species occurs multiple times in one cell, keep 1
+    )
+
+  return(as.data.frame(comm))
+}
+
+# ------------------------------------------
+#creatign site/species matrix
+
+community_end <- community(occ_fil,
+species = "species", occ = "occ", 
+xcoord = "new_x", ycoord = "new_y")
+
+length(community_end$new_x)
+
+point_end <- terra::vect(
+  community_end,
+  geom = c("new_x", "new_y"),
+  crs = "EPSG:4326"
+)
+
+sum(duplicated(terra::crds(point_end)))
+
+write.csv(community_end, 
+file = file.path("data/community_end.csv"), 
+row.names = FALSE)
+
+
+#creating spatial point data 
+point_end <- vect(community_end, geom = c("new_x", "new_y"), crs = "EPSG:4326")
+
+terra::plot(point_end)
+
+ncell(env_sca$bio15)
+
+
+pred_end <- terra::extract(env_sca, point_end)  #extract env. value of each site
+
+
+str(pred_end)
+sum(is.na(pred_end))
+
+
+
+#------------------------------------- KDE ----------------------------------
+
+kde <- raster::raster("D:\\Thesis\\Endemic\\SDM_endemic\\HSDM\\kde_rs.tif")
+
+
+#------------------------------------------------------------
+
+
+# Generate background points ONCE
+set.seed(123)  # Set seed for reproducibility
+bg_points <- dismo::randomPoints(kde, n = 10000, prob = TRUE)
+bg_data_template <- data.frame(x = bg_points[, 1], y = bg_points[, 2], occ = 0)
+
+head(bg_data_template)
+
+point_bg <- vect(bg_data_template, geom = c("x", "y"), crs = "EPSG:4326")
+
+terra::plot(point_bg)
+#extract env. value for bg points
+pred_bg <- terra::extract(env_sca, point_bg)
+
+head(pred_bg)
+
+colnames(pred_bg)
+
+pred_end <- pred_end[, -1]
+pred_bg <- pred_bg[ ,-1]
+
+pred_bg$bg_flag <- 1
+pred_end$bg_flag <- 0
+
+
+pred_end <- rbind(pred_end, pred_bg)
+
+head(pred_end)
+
+write.csv(pred_end, 
+file = file.path("data/pred_end_bg.csv"), 
+row.names = FALSE)
+
+## remove "bg_flag" column for final data to in DL
+
+
+
+
+
+
+
+
+
+# corelation check on final dataset-----------------------------------------------------------
+
+cor_pred <- cor(pred_end)
+cor_pred
+library(corrplot)
+
+corrplot(cor_pred, method = "number", type= "upper")
+
+library(usdm)
+
+vifset <- vifstep(pred_end)
+vifset
+
+
+vifcor <- vifcor(pred_end)
+vifcor
+  
+
+#----------------------------------------------------------------
