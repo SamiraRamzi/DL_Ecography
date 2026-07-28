@@ -148,6 +148,10 @@ set.seed(123)  # Set seed for reproducibility
 bg_points <- dismo::randomPoints(kde, n = 10000, prob = TRUE)
 bg_data_template <- data.frame(x = bg_points[, 1], y = bg_points[, 2], occ = 0)
 
+write.csv(bg_data_template, 
+file = file.path("data/bg_data_template.csv"), 
+row.names = FALSE)
+
 head(bg_data_template)
 
 point_bg <- vect(bg_data_template, geom = c("x", "y"), crs = "EPSG:4326")
@@ -175,14 +179,13 @@ write.csv(pred_end,
 file = file.path("data/pred_end_bg.csv"), 
 row.names = FALSE)
 
-## remove "bg_flag" column for final data to in DL
+## remove "bg_flag" column for final data to in DL.
 
 
 
+str(community_end)
 
-
-
-
+community_end <- read.csv("data/community_end.csv")
 
 
 # corelation check on final dataset-----------------------------------------------------------
@@ -203,4 +206,111 @@ vifcor <- vifcor(pred_end)
 vifcor
   
 
+
 #----------------------------------------------------------------
+
+#adding bg to community df and save the final dataset
+
+bg_data <- bg_data_template
+names(bg_data)[names(bg_data) == "x"] <- "new_x"
+names(bg_data)[names(bg_data) == "y"] <- "new_y"
+
+colnames(bg_data)
+bg_data$occ <- NULL  # Remove occ
+bg_data$bg_flag <- 1 # add bg flag col.
+
+head(bg_data)
+
+community_end <- cbind(bg_flag = 1, community_end)
+
+
+species_cols <- names(community_end)[!names(community_end) %in% c("bg_flag", "new_x", "new_y")]
+for(col in species_cols) {
+  bg_data[[col]] <- 0
+}
+
+head(bg_data$)
+
+
+colnames(bg_data [ ,1:4])
+
+bg_data <- bg_data[, colnames(community_end)]
+
+
+community_end_bg <- rbind(community_end, bg_data)
+
+length(community_end_bg$Acantholimon_acmostegium)
+
+write.csv(bg_data, 
+file = file.path("data/bg_data.csv"), 
+row.names = FALSE)
+
+write.csv(community_end_bg, 
+file = file.path("data/community_end_bg.csv"), 
+row.names = FALSE)
+
+#community_end_bg is include x.y and bg_flag columns
+
+#------------------------------------------------------------------------
+
+remotes::install_github("rvalavi/blockCV", build_vignettes = TRUE, dependencies = TRUE)
+devtools::install_github("rvalavi/blockCV", build_vignettes = FALSE)
+
+install.packages("pandoc")
+install.packages("rmarkdown")
+library(blockCV)
+
+
+pts <- terra::vect(
+  community_end_bg,
+  geom = c("new_x", "new_y"),
+  crs = "EPSG:4326"
+)
+
+#env_sca <- list.files("data/raster_sca", pattern = "\\.tif$", full.names = TRUE)
+
+
+sp_cv <- cv_spatial(
+  x = pts,
+  r = env_sca,
+  k = 5,
+  size = 200000,      # 200 km
+  selection = "systematic",
+  iteration = 100
+)
+
+?cv_spatial
+plot(sp_cv$)
+
+plot(sp_cv, pts, combine_folds = TRUE)
+
+community_end_bg$fold <- sp_cv$folds_ids
+head(community_end_bg$fold)
+
+write.csv(
+    community_end_bg,
+    "data/community_end_bg_spatialCV.csv",
+    row.names = FALSE
+)
+
+cv_spatial_autocor(
+    r = env_sca
+)
+
+names(env_sca)
+crs(env_sca)
+res(env_sca)
+
+pred_end_bg <- read.csv("data/pred_end_bg.csv")
+
+pred_end_bg$fold <- sp_cv$folds_ids
+
+head(pred_end_bg)
+
+write.csv(
+    pred_end_bg,
+    "data/pred_end_bg_spatialCV.csv",
+    row.names = FALSE
+)
+
+### use it  in 
