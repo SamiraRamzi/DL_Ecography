@@ -15,4 +15,3 @@ Community data (with and without -bg and spfold variants) is available in the da
 These files include X/Y coordinate columns for spatial reference.
 
 predictors file (pred) are provided in data/ folder that the rows corresponds to the matching rows in the community dataset.
-
