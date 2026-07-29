@@ -15,3 +15,13 @@ Community data (with and without -bg and spfold variants) is available in the da
 These files include X/Y coordinate columns for spatial reference.
 
 predictors file (pred) are provided in data/ folder that the rows corresponds to the matching rows in the community dataset.
+
+_____
+
+The richness prediction results using the new dataset (with duplicated records cleaned) for 1,095 species are shown below, using the same model settings as before:
+
+<img width="960" height="355" alt="rich_new_R" src="https://github.com/user-attachments/assets/d7290774-76b7-43e4-8e79-cfb4c289fb38" />
+
+
+loss per epoch for new data.
+<img width="569" height="432" alt="image" src="https://github.com/user-attachments/assets/efa10a0f-daa0-4d78-999c-9a000b9eecbc" />
