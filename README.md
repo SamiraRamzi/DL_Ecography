@@ -1,4 +1,4 @@
-Climate-driven floristic homogenization threatens a global biodiversity darkspot
+**Climate-driven floristic homogenization threatens a global biodiversity darkspot**
 
 Using a multi-species deep learning framework applied to over a thousand endemic vascular plant species, we identify pronounced future range contraction, reduced floristic differentiation, and emerging large-scale compositional homogenization. These findings suggest that climate change may erode long-standing biogeographic structure in regions where evolutionary history and environmental heterogeneity have generated exceptional endemism.
 
@@ -24,4 +24,5 @@ The richness prediction results using the new dataset (with duplicated records c
 
 
 loss per epoch for new data.
+
 <img width="569" height="432" alt="image" src="https://github.com/user-attachments/assets/efa10a0f-daa0-4d78-999c-9a000b9eecbc" />
