@@ -5,7 +5,7 @@ Using a multi-species deep learning framework applied to over a thousand endemic
 ***
 
 Data Structure
-The final dataset used for model training/import is stored in the imported_data/ folder.
+The final dataset used for model training/import is stored in the data/imported_data/ folder.
 
 Note: This dataset does not include X/Y coordinate columns.
 
