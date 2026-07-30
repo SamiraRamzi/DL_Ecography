@@ -3,7 +3,7 @@
 Using a multi-species deep learning framework applied to over a thousand endemic vascular plant species, we identify pronounced future range contraction, reduced floristic differentiation, and emerging large-scale compositional homogenization. These findings suggest that climate change may erode long-standing biogeographic structure in regions where evolutionary history and environmental heterogeneity have generated exceptional endemism.
 
 ***
-⚪⚪ **Questions and Issues**
+🟡 **Questions and Issues** 🟡
 
 I have tested various settings in blockCV [different sizes (less and more than 200 km), selection (random, systematic) and folds (5, 4 folds)], but in all cases, many species still do not occur in both training and test folds.
 Now I have the following questions:
