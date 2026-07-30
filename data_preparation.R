@@ -280,6 +280,7 @@ row.names = FALSE)
 #community_end_bg is include x.y and bg_flag columns
 
 #------------------------------------------------------------------------
+library (terra)
 
 remotes::install_github("rvalavi/blockCV", build_vignettes = TRUE, dependencies = TRUE)
 devtools::install_github("rvalavi/blockCV", build_vignettes = FALSE)
@@ -288,6 +289,7 @@ install.packages("pandoc")
 install.packages("rmarkdown")
 library(blockCV)
 
+community_end_bg <- read.csv("data/community_end_bg.csv")
 
 pts <- terra::vect(
   community_end_bg,
@@ -295,7 +297,14 @@ pts <- terra::vect(
   crs = "EPSG:4326"
 )
 
-#env_sca <- list.files("data/raster_sca", pattern = "\\.tif$", full.names = TRUE)
+
+env_files <- list.files("data/raster_sca", pattern = "\\.tif$", full.names = TRUE)
+env_sca <- lapply(env_files, terra::rast)
+names(env_sca) <- tools::file_path_sans_ext(basename(env_files))
+names(env_sca)
+
+summary(env_sca$bio15)
+plot (env_sca$bio15)
 
 
 sp_cv <- cv_spatial(
@@ -303,12 +312,12 @@ sp_cv <- cv_spatial(
   r = env_sca,
   k = 5,
   size = 300000,      # 200 km
-  selection = "systematic",
+  selection = "random",
   iteration = 100
 )
 
 ?cv_spatial
-plot(sp_cv$)
+plot(sp_cv)
 
 plot(sp_cv, pts, combine_folds = TRUE)
 
