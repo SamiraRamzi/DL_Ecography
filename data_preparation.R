@@ -1,15 +1,290 @@
 
+# ============================================================
+# 01. Prepare Environmental Predictors
+#
+# Purpose:
+# Prepare current environmental predictor rasters for the
+# deep learning species distribution model.
+#
+# Main steps:
+#   1. Load packages
+#   2. Import boundaries
+#   3. Import climate variables
+#   4. Import soil variables
+#   5. Prepare topographic variables
+#   6. Aggregate rasters to modelling resolution
+#   7. Standardize predictors
+#   8. Create raster stack
+#   9. Save rasters for prediction
+# ============================================================
 
 
-library (terra)
+# ============================================================
+# Load required packages
+# ============================================================
 
-### import Env. rasters
+library(terra)
+library(raster)
+library(dplyr)
+library(tidyr)
 
-### preprossessing raster data. crop, mask (with buffer to avoid missing data for point on borders),
+
+current_dir <- "E:/global_rasters/rasters/current_bios"
+topo_dir    <- "C:/Users/home/Downloads/global_rasters/topo"
+
+
+# ============================================================
+# Import species  occ data
+# ============================================================
+occ <- read.csv("data/data_End_LF.csv")
+
+head(occ)
+
+length(unique(occ$species))
+
+length(occ$species)
+
+#remove sp with occ <5
+occ_fil <- occ %>%
+  group_by(species) %>%
+  filter(n() >= 5) %>%
+  ungroup()
+
+
+# ============================================================
+# Import study area
+# ============================================================
+
+ir_bound <- vect(
+  "D:/E/GIS/IRAN-GIS/taqsiamt 1400/1400/Provinc_1400.shp"
+)
+
+iran <- vect(
+  "D:/E/GIS/IRAN-GIS/IRAN BOUNDRY.shp"
+)
+
+iran <- project(iran, ir_bound)
+
+ir_buf <- buffer(iran, width = 30000)
+
+
+prepare_climate <- function(file_name){
+
+  r <- rast(file.path(current_dir, file_name))
+
+  r <- crop(r, bios_ex)
+
+  r <- mask(r, ir_buf)
+
+  return(r)
+
+}
+
+bio3 <- prepare_climate("CHELSA_bio3_1981-2010_V.2.1.tif")
+bio5 <- prepare_climate("CHELSA_bio5_1981-2010_V.2.1.tif")
+bio7 <- prepare_climate("CHELSA_bio7_1981-2010_V.2.1.tif")
+bio15 <- prepare_climate("CHELSA_bio15_1981-2010_V.2.1.tif")
+bio17 <- prepare_climate("CHELSA_bio17_1981-2010_V.2.1.tif")
+bio19 <- prepare_climate("CHELSA_bio19_1981-2010_V.2.1.tif")
+
+
+
+
+prepare_soil <- function(file_name){
+
+    r <- rast(file_name)
+
+    r <- resample(r, bio3, method="near")
+
+    r <- mask(r, bio3)
+
+    return(r)
+
+}
+
+ph <- prepare_soil("soil_ph_5-15cm_Iran.tif")
+sand <- prepare_soil("sand.tif")
+nitrogen <- prepare_soil("Nitrogen.tif")
+
+
+### topography
+
+dem1km <- rast("C:\\Users\\home\\Downloads\\global_rasters\\rasters\\Elevation_DEM-1KMmn_SRTM.tif")
+dem1km <- crop (dem1km, ir_buf)
+dem1km <- mask (dem1km, ir_buf)
+dem10km <- terra::aggregate(dem, fact= 10, fun= mean)
+
+aspect <- terrain(dem10km, "aspect", unit = "degrees")
+
+north <- terra::app(aspect, function(x) cos(x*pi/180))
+
+tpi <- rast("C:\\Users\\home\\Downloads\\global_rasters\\topo\\tpi_10KMmd_SRTM.tif") # TPI in 10 km
+
+##twi is created by SAGAGIS
+twi <- rast("C:\\Users\\home\\Downloads\\twi.saga_new\\filled\\twi_iran_30buf\\Topographic Wetness Index.sdat")
+twi <- crop (twi, bio3)
+twi_m <- mask (twi, bio3)
+
 
 # aggrigate in 10 km
 
+bio3_ag <- aggregate(bio3, fact = 10, fun = mean)
+bio5_ag <- aggregate(bio5, fact = 10, fun = mean)
+bio7_ag <- aggregate(bio7, fact = 10, fun = mean)
+bio15_ag <- aggregate(bio15, fact = 10, fun = mean)
+bio17_ag <- aggregate(bio17, fact = 10, fun = mean)
+bio19_ag <- aggregate(bio19, fact = 10, fun = mean)
+
+ph_ag <- aggregate(ph, fact = 10, fun = mean)
+sand_ag <- aggregate(sand, fact = 10, fun = mean)
+nitrogen_ag <- aggregate(nitrogen, fact = 10, fun = mean)
+
+twi_ag <- aggregate(twi, fact = 10, fun = mean)
+
+north <- resample(north, bio3_ag, method = "near") #to ensure similar extent
+tpi <- crop (tpi, bio3_sg)
+tpi <- mask (tpi, bio3_sg)
+
+
 # scale 
+scale_raster <- function(r){
+
+    terra::scale(r,
+                 center = TRUE,
+                 scale = TRUE)
+
+}
+
+bio3_sca <- scale_raster(bio3_ag)
+bio5_sca <- scale_raster(bio5_ag)
+bio7_sca <- scale_raster(bio7_ag)
+bio15_sca <- scale_raster(bio15_ag)
+bio17_sca <- scale_raster(bio17_ag)
+bio19_sca <- scale_raster(bio19_ag)
+ph_sca <- scale_raster(ph_ag)
+sand_sca <- scale_raster(sand_ag)
+nitrogen_sca <- scale_raster(nitrogen_ag)
+north_sca <- scale_raster(north)
+tpi_sca <- scale_raster(tpi)
+twi_sca <- scale_raster(twi_ag)
+
+
+env_sca <- c(
+    bio3_sca,
+    bio5_sca,
+    bio7_sca,
+    bio15_sca,
+    bio17_sca,
+    bio19_sca,
+    ph_sca,
+    sand_sca,
+    nitrogen_sca,
+    north_sca,
+    tpi_sca,
+    twi_sca
+)
+
+names(env_sca) <- c(
+    "bio3",
+    "bio5",
+    "bio7",
+    "bio15",
+    "bio17",
+    "bio19",
+    "ph",
+    "sand",
+    "nitrogen",
+    "north",
+    "tpi",
+    "twi"
+)
+
+#
+# ============================================================
+# Save standardized environmental rasters
+
+# Put standardized rasters into a named list
+ras_list <- list(
+  bio3      = bio3_sca,
+  bio5      = bio5_sca,
+  bio7      = bio7_sca,
+  bio15     = bio15_sca,
+  bio17     = bio17_sca,
+  bio19     = bio19_sca,
+  ph         = ph_sca,
+  sand       = sand_sca,
+  nitrogen   = nitrogen_sca,
+  north      = north_sca,
+  tpi        = tpi_sca,
+  twi        = twi_sca
+)
+
+# Output folder
+out_dir <- "data/raster_sca"
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+
+# Save rasters
+for (nm in names(ras_list)) {
+
+  out_file <- file.path(out_dir, paste0(nm, ".tif"))
+
+  writeRaster(
+    ras_list[[nm]],
+    filename = out_file,
+    overwrite = TRUE
+  )
+
+}
+
+
+# ============================================================
+### mask in close boundy of Iran and save raster for prediction (remowing buffer around boundry)
+
+bio3_sca_m <- mask (bio3_sca, iran)
+bio5_sca_m <- mask (bio5_sca, iran)
+bio7_sca_m <- mask (bio7_sca, iran)
+bio15_sca_m <- mask (bio15_sca, iran)
+bio17_sca_m <- mask (bio17_sca, iran)
+bio19_sca_m <- mask (bio19_sca, iran)
+ph_sca_m <- mask (ph_sca, iran)
+sand_sca_m <- mask (sand_sca, iran)
+nitrogen_sca_m <- mask (nitrogen_sca, iran)
+north_sca_m <- mask (north_sca, iran)
+tpi_sca_m <- mask (tpi_sca, iran)
+twi_sca_m <- mask (twi_sca, iran)
+
+ras_list <- list(bio3_sca_m = bio3_sca_m,
+                 bio5_sca_m = bio5_sca_m,
+                 bio7_sca_m = bio7_sca_m,
+                 bio15_sca_m = bio15_sca_m,
+                 bio17_sca_m = bio17_sca_m,
+                 bio19_sca_m = bio19_sca_m,
+                 ph_sca_m = ph_sca_m,
+                 sand_sca_m = sand_sca_m,
+                 nitrogen_sca_m = nitrogen_sca_m,
+                 north_sca_m = north_sca_m,
+                 tpi_sca_m = tpi_sca_m,
+                 twi_sca_m = twi_sca_m)
+
+
+
+for (nm in names(ras_list)) {
+
+    clean_name <- sub("_sca_m$", "", nm)
+
+    out_file <- file.path(
+        "data/raster_for_predict",
+        paste0(clean_name, ".tif")
+    )
+
+    writeRaster(
+        ras_list[[nm]],
+        out_file,
+        overwrite = TRUE
+    )
+}                 
+
+
 
 ## vif
 
@@ -18,7 +293,7 @@ library (terra)
 ### 
 
 
-
+#-------------------------------------------------------------------------------------
 ### Load final selected env. data (masked, aggrigated and scaled rasters)
 
 env_path <- "D:/R_projects/DL_Ecography/data/raster_sca"
@@ -53,7 +328,6 @@ length(unique(occ$species))
 
 length(occ$species)
 
-library(dplyr)
 
 #remove sp with occ <5
 occ_fil <- occ %>%
