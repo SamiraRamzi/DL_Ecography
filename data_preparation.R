@@ -285,7 +285,6 @@ for (nm in names(ras_list)) {
 }                 
 
 
-
 ## vif
 
 ## MESS
