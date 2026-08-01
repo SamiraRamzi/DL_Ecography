@@ -292,8 +292,7 @@ for (nm in names(ras_list)) {
 
 
 
-
-#-------------------------------------------------------------------------------------
+#------------------------------------------------------------------------------------
 ### Load final selected env. data (masked, aggrigated and scaled rasters)
 
 env_path <- "D:/R_projects/DL_Ecography/data/raster_sca"
