@@ -290,6 +290,223 @@ for (nm in names(ras_list)) {
 ## MESS
 
 
+# ============================================================
+# 02. Prepare Future Climate Predictors
+#
+# Purpose:
+# Prepare standardized future climate predictors for
+# spatial prediction.
+#
+# Climate scenarios:
+#   - SSP2-4.5
+#   - SSP5-8.5
+#
+# GCMs:
+#   - CM6A-LR
+#   - MPI-ESM1-2-HR
+#   - GFDL-ESM4
+#   - UKESM1-0-LL
+#
+# Output:
+# data/raster_prediction/future/
+# ============================================================
+
+future_dir <- "E:/global_rasters/future/CMIP6"
+
+prediction_dir <- "data/raster_prediction/future"
+
+#Load current aggregated rasters
+# bio3_ag  <- rast("data/raster_ag/bio3.tif")
+# bio5_ag  <- rast("data/raster_ag/bio5.tif")
+# bio7_ag  <- rast("data/raster_ag/bio7.tif")
+# bio15_ag <- rast("data/raster_ag/bio15.tif")
+# bio17_ag <- rast("data/raster_ag/bio17.tif")
+# bio19_ag <- rast("data/raster_ag/bio19.tif")
+
+#Load modelling mask
+mask_10km <- rast("data/raster_prediction/current/bio3.tif")
+
+#Scaling function
+scale_future_raster <- function(current, future){
+
+    mean_val <- global(current,
+                       fun="mean",
+                       na.rm=TRUE)[1,1]
+
+    sd_val <- global(current,
+                     fun="sd",
+                     na.rm=TRUE)[1,1]
+
+    (future-mean_val)/sd_val
+
+}
+
+#function for importing future raster
+
+prepare_future <- function(variable, scenario, gcm, model_name){
+
+    file_name <- paste0(
+        "CHELSA_",
+        variable,
+        "_2071-2100_",
+        model_name,
+        "_",
+        scenario,
+        "_V.2.1.tif"
+    )
+
+    r <- rast(file.path(
+        future_dir,
+        scenario,
+        gcm,
+        file_name
+    ))
+
+    r <- crop(r, bio3)
+    r <- mask(r, bio3)
+    r <- aggregate(r, fact = 10, fun = mean)
+    
+    return(r)
+
+}
+
+process_gcm <- function(gcm_name,
+                        scenario,
+                        output_folder){
+
+    cat("Processing:", gcm_name, "-", scenario,"\n")
+
+    bio3 <- prepare_future(
+        file.path(future_dir,
+                  scenario,
+                  gcm_name,
+                  "bio3.tif")
+    )
+
+    bio5 <- prepare_future(
+        file.path(future_dir,
+                  scenario,
+                  gcm_name,
+                  "bio5.tif")
+    )
+
+    bio7 <- prepare_future(
+        file.path(future_dir,
+                  scenario,
+                  gcm_name,
+                  "bio7.tif")
+    )
+
+    bio15 <- prepare_future(
+        file.path(future_dir,
+                  scenario,
+                  gcm_name,
+                  "bio15.tif")
+    )
+
+    bio17 <- prepare_future(
+        file.path(future_dir,
+                  scenario,
+                  gcm_name,
+                  "bio17.tif")
+    )
+
+    bio19 <- prepare_future(
+        file.path(future_dir,
+                  scenario,
+                  gcm_name,
+                  "bio19.tif")
+    )
+
+
+##Apply scaleing
+
+    bio3 <- scale_future_raster(bio3_ag,bio3)
+    bio5 <- scale_future_raster(bio5_ag,bio5)
+    bio7 <- scale_future_raster(bio7_ag,bio7)
+    bio15 <- scale_future_raster(bio15_ag,bio15)
+    bio17 <- scale_future_raster(bio17_ag,bio17)
+    bio19 <- scale_future_raster(bio19_ag,bio19)
+
+# Apply modelling mask
+
+    bio3 <- mask(bio3,mask_10km)
+    bio5 <- mask(bio5,mask_10km)
+    bio7 <- mask(bio7,mask_10km)
+    bio15 <- mask(bio15,mask_10km)
+    bio17 <- mask(bio17,mask_10km)
+    bio19 <- mask(bio19,mask_10km)
+
+### SAVING _____________________________________
+
+prediction_dir <- "data/raster_for_predict"
+
+    rasters <- list(
+        bio3=bio3,
+        bio5=bio5,
+        bio7=bio7,
+        bio15=bio15,
+        bio17=bio17,
+        bio19=bio19
+    )
+
+    dir.create(output_folder,
+               recursive=TRUE,
+               showWarnings=FALSE)
+
+    for(nm in names(rasters)){
+
+        writeRaster(
+            rasters[[nm]],
+            file.path(output_folder,
+                      paste0(nm,".tif")),
+            overwrite=TRUE
+        )
+
+    }
+
+}
+
+#run for ssp245
+gcms <- c(
+  "IPSL-CM6A-LR",
+  "MPI-ESM1-2-HR",
+  "GFDL-ESM4",
+  "UKESM1-0-LL"
+)
+
+for (gcm in gcms) {
+
+  process_gcm(
+    gcm_name = gcm,
+    scenario = "ssp245",
+    output_folder = file.path(
+      prediction_dir,
+      "fut4.5",
+      gcm
+    )
+  )
+
+}
+
+##run for ssp 585
+
+for (gcm in gcms) {
+
+  process_gcm(
+    gcm_name = gcm,
+    scenario = "ssp585",
+    output_folder = file.path(
+      prediction_dir,
+      "fut8.5",
+      gcm
+    )
+  )
+
+}
+
+
+
 
 #------------------------------------------------------------------------------------
 ### Load final selected env. data (masked, aggrigated and scaled rasters)
@@ -504,7 +721,7 @@ vifset
 
 vifcor <- vifcor(pred_end)
 vifcor
-  
+
 
 
 #----------------------------------------------------------------
