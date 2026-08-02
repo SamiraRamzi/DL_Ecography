@@ -1,3 +1,64 @@
+# ============================================================
+# 04. Ensemble Species Predictions
+#
+# Purpose:
+# Calculate the ensemble mean and standard deviation of
+# predicted habitat suitability for each species from
+# five independent deep learning runs.
+#
+# Outputs:
+#   - Current climate
+#   - Future climate (all GCMs combined)
+#
+# The standard deviation represents the uncertainty among
+# repeated model runs.
+# ============================================================
+
+
+# ============================================================
+# Load packages
+# ============================================================
+
+library(terra)
+
+# ============================================================
+# Define directories
+# ============================================================
+
+base_path <- "data/DL_predictions"
+
+output_path <- "output/final_ensemble"
+
+rounds <- paste0("round", 1:5)
+
+current_folder <- "current"
+
+future_gcms <- c(
+  "cm6a",
+  "esm1",
+  "esm2",
+  "gfdl",
+  "ukesm"
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 library(terra)
 
 ras_dl <- list.files(
