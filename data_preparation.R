@@ -1,6 +1,6 @@
 
 # ============================================================
-# 01. Prepare Environmental Predictors
+# Prepare Environmental Predictors
 #
 # Purpose:
 # Prepare current environmental predictor rasters for the
@@ -17,6 +17,13 @@
 #   8. Create raster stack
 #   9. Save rasters for prediction
 # ============================================================
+
+# Final predictors selected by expert knowledg and previous 
+# macroecological studies from the initial predictors including: 
+# climate veriables (bio1-19, vpd_mean, vpd_range, gdd), 
+# edaphyc variables (SOC, sand,  silt, clay, pH, nitrogen;
+# Topography (DEM, roughness, northness, eastness, TPI, TWI)
+
 
 
 # ============================================================
@@ -50,15 +57,17 @@ occ_fil <- occ %>%
   filter(n() >= 5) %>%
   ungroup()
 
+length (unique(occ_fil$species))
 
 # ============================================================
 # Import study area
 # ============================================================
 
 ir_bound <- vect(
-  "D:/E/GIS/IRAN-GIS/taqsiamt 1400/1400/Provinc_1400.shp"
+  "D:/E/GIS/IRAN-GIS/taqsiamt 1400/آخرین تقسیمات سیاسی ایران 1400/Provinc_1400.shp"
 )
 
+terra::plot(iran)
 iran <- vect(
   "D:/E/GIS/IRAN-GIS/IRAN BOUNDRY.shp"
 )
@@ -525,9 +534,9 @@ env_sca <- rast (env_sca)
 names(env_sca) <- tools::file_path_sans_ext(basename(env_files))
 names(env_sca)
 
-names(env_sca)[8] <- "north" 
+#names(env_sca)[8] <- "north" 
 
-names(env_sca)
+#names(env_sca)
 
 
 
@@ -553,6 +562,56 @@ occ_fil <- occ %>%
 #
 
 length(unique(occ_fil$species))
+
+###==== statistical summary of occurance data
+
+species_counts <- table(occ$species)
+
+counts_df <- data.frame(
+  species = names(species_counts),
+  n_occ = as.vector(species_counts)
+)
+
+# Filter species with at least 5 occurrences
+counts_fil <- counts_df[counts_df$n_occ >= 5, ]
+length(counts_df$species)
+
+colnames(counts_fil)
+
+summary_stats <- summary(counts_df$n_occ)
+summary_stats
+
+
+library(ggplot2)
+
+hist_f <- ggplot(counts_fil, aes(x = n_occ)) +
+  geom_histogram(binwidth = 5, fill = "lightblue", color = "black", 
+                 boundary = 0) +
+  labs(title = "after filtering occ<5",
+       x = "Presence records",
+       y = "") +
+  theme_minimal() +
+  coord_cartesian(ylim = c(0, 1500), xlim = c(0, NA))
+
+
+
+hist <- ggplot(counts_df, aes(x = n_occ)) +
+  geom_histogram(binwidth = 5, fill = "lightblue", color = "black", 
+                 boundary = 0) +
+  labs(title = "befor filtering",
+       x = "Presence records",
+       y = "Number of species") +
+  theme_minimal() +
+  coord_cartesian(ylim = c(0, 1500), xlim = c(0, NA))
+
+#library(patchwork)
+
+figureShist <- (hist | hist_f)
+
+ggsave("Figures/figs_histogram.png", figureShist, width = 8, height = 3, dpi = 300, bg= "white")
+
+
+
 
 #aggregated into a ~10 km resolution grid
 
@@ -607,9 +666,31 @@ point_end <- terra::vect(
 
 sum(duplicated(terra::crds(point_end)))
 
-write.csv(community_end, 
+
+library(dplyr)
+
+# Step 1: Identify species columns
+species_cols <- names(community_end)[!names(community_end) %in% c("new_x", "new_y")]
+
+# Step 2: Calculate presence counts and filter
+community_end_fil <- community_end %>%
+  select(
+    new_x, new_y,
+    where(~ is.numeric(.) && sum(. == 1, na.rm = TRUE) >= 5)
+  )
+
+# Check results
+ncol(community_end_fil)
+colnames(community_end_fil [ ,1:3])
+
+
+
+write.csv(community_end_fil, 
 file = file.path("data/community_end.csv"), 
 row.names = FALSE)
+
+#load community_end
+community_end <- read.csv("data/community_end.csv")
 
 
 #creating spatial point data 
@@ -625,78 +706,145 @@ pred_end <- terra::extract(env_sca, point_end)  #extract env. value of each site
 
 str(pred_end)
 sum(is.na(pred_end))
-
+length (pred_end$ID)
 
 
 #------------------------------------- KDE ----------------------------------
 
+library(sf)
+lambert_crs <- "+proj=lcc +lat_1=33 +lat_2=45 +lat_0=39 +lon_0=53 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs"
+
 
 occ_fil_sf <- st_as_sf(occ_fil, coords = c("x", "y"), crs = 4326)  
+occ_fil_sf_p <- st_transform(occ_fil_sf, crs = lambert_crs) 
+
+
+bio3<- terra::rast ("data/raster_for_predict/cur_clm/bio3.tif") #as a pettern raster in 10 km resolution
+
+bio3_proj <- terra::project(bio3, lambert_crs) 
 
 
 # get the largest extent of the region
-#bio1<- terra::rast ("D:\\Thesis\\Endemic\\SDM_endemic\\raster_ir_1km\\bio1")
-#as a pettern raster in 1 km resolution
-
-yext <- (ext(bio1)[4] - ext(bio1)[3]) / 5  # y range
-xext <- (ext(bio1)[2] - ext(bio1)[1]) / 5  # x range
+yext <- (ext(bio3_proj)[4] - ext(bio3_proj)[3]) / 5  # y range
+xext <- (ext(bio3_proj)[2] - ext(bio3_proj)[1]) / 5  # x range
 max_ext <- max(c(yext, xext))  # Maximum extent
+max_ext
+
+crs(occ_fil_sf)
+library(spatialEco)
 
 
-
-kde_rs <- spatialEco::sp.kde(x = occ_fil_sf,
+kde_p <- spatialEco::sf.kde(x = occ_fil_sf_p,
                                bw = round(max_ext, 2),
-                               ref = bio1,
-                               res = 0.008333333,
+                               ref = bio3_proj,
+                               #res = 0.08333333,
                                standardize = TRUE,
                                scale.factor = 10000)
 
+plot (kde_p)
+
+
+kde_g <- terra::project(kde_p, bio3) #back to geographic crs
+kde_g <- crop(kde_g, bio3)
+kde_g <- mask(kde_g, bio3)
+
+plot (kde_g)
+
 #write raster
+terra::writeRaster(kde_g, 
+filename = "outputs/KDE.tif", overwrite=TRUE)
 
 #load the creted KDE
-kde <- raster::raster("D:\\Thesis\\Endemic\\SDM_endemic\\HSDM\\kde_rs.tif")
+kde_g <- terra::rast("outputs/KDE.tif")
+
+#----------select bg point ------------------------
 
 
-#-------------------------------------------------------------------------------
+set.seed(123)
 
-# Generate background points 
+# Extract KDE values
+kde_values <- values(kde_g, mat = FALSE)
 
-set.seed(123)  # Set seed for reproducibility
-bg_points <- dismo::randomPoints(kde, n = 10000, prob = TRUE)
-bg_data_template <- data.frame(x = bg_points[, 1], y = bg_points[, 2], occ = 0)
+# Identify valid cells
+valid_cells <- which(
+  !is.na(kde_values) &
+  kde_values > 0
+)
 
-write.csv(bg_data_template, 
+length(valid_cells)
+
+# Extract probabilities
+probabilities <- kde_values[valid_cells]
+
+# Standardize probabilities so that they sum to 1
+probabilities <- probabilities / sum(probabilities)
+
+# Sample background cells
+bg_cells <- sample(
+  valid_cells,
+  size = 10000,
+  replace = FALSE,
+  prob = probabilities
+)
+
+# Convert cells to coordinates
+bg_points <- xyFromCell(
+  kde,
+  bg_cells
+)
+
+bg_points <- as.data.frame(bg_points)
+
+names(bg_points) <- c("x", "y")
+
+ head(bg_points)
+
+# length(bg_cells)
+# bg_point_sf <- st_as_sf(bg_points, coords = c("x", "y"), crs = 4326)
+# plot (bg_cells)
+
+
+#save bg csv
+write.csv(bg_points, 
 file = file.path("data/bg_data_template.csv"), 
 row.names = FALSE)
 
-head(bg_data_template)
 
-point_bg <- vect(bg_data_template, geom = c("x", "y"), crs = "EPSG:4326")
+
+point_bg <- vect(bg_points, geom = c("x", "y"), crs = "EPSG:4326")
 
 terra::plot(point_bg)
+
+
 #extract env. value for bg points
 pred_bg <- terra::extract(env_sca, point_bg)
 
-head(pred_bg)
+colnames(pred_bg)
+length(pred_bg$ID)
+
+sum(is.na(pred_bg))
 
 colnames(pred_bg)
+
 
 pred_end <- pred_end[, -1]
 pred_bg <- pred_bg[ ,-1]
 
-pred_bg$bg_flag <- 1
-pred_end$bg_flag <- 0
+pred_bg$bg_flag <- 0
+pred_end$bg_flag <- 1
 
 
 pred_end <- rbind(pred_end, pred_bg)
 
 head(pred_end)
 
+length (pred_end$bio15)
+
 write.csv(pred_end, 
 file = file.path("data/pred_end_bg.csv"), 
 row.names = FALSE)
 
-## remove "bg_flag" column for final data to in DL.
+## remove "bg_flag" column for final data to import in DL model.
 
 
 
@@ -705,19 +853,31 @@ str(community_end)
 community_end <- read.csv("data/community_end.csv")
 
 
-# corelation check on final dataset-----------------------------------------------------------
+
+#==================================================================
+# Correlation and VIF check on final dataset--------------------------------
+#==================================================================
+
+pred_end <- read.csv("data/pred_end_bg.csv")
+
+pred_end <- pred_end [ ,1:12]
+head(pred_end)
 
 cor_pred <- cor(pred_end)
 cor_pred
 library(corrplot)
 
-corrplot(cor_pred, method = "number", type= "upper")
+# Save the plot as a PNG file
+png("correlation_plot_new.png", width = 800, height = 800, res = 100)
+corrplot(cor_pred, method = "number", type = "upper")
+dev.off()
+
+# VIF
 
 library(usdm)
 
 vifset <- vifstep(pred_end)
 vifset
-
 
 vifcor <- vifcor(pred_end)
 vifcor
@@ -727,14 +887,13 @@ vifcor
 #----------------------------------------------------------------
 
 #adding bg to community df and save the final dataset
+head(bg_points)
 
-bg_data <- bg_data_template
+bg_data <- bg_points
 names(bg_data)[names(bg_data) == "x"] <- "new_x"
 names(bg_data)[names(bg_data) == "y"] <- "new_y"
 
-colnames(bg_data)
-bg_data$occ <- NULL  # Remove occ
-bg_data$bg_flag <- 1 # add bg flag col.
+bg_data <- cbind(bg_flag = 0, bg_data)
 
 head(bg_data)
 
@@ -746,7 +905,9 @@ for(col in species_cols) {
   bg_data[[col]] <- 0
 }
 
-head(bg_data$)
+
+
+head(bg_data [ ,1:5])
 
 
 colnames(bg_data [ ,1:4])
@@ -756,6 +917,9 @@ bg_data <- bg_data[, colnames(community_end)]
 
 community_end_bg <- rbind(community_end, bg_data)
 
+unique(community_end_bg$bg_flag)
+
+head(community_end_bg [ , 1:3])
 length(community_end_bg$Acantholimon_acmostegium)
 
 write.csv(bg_data, 
@@ -786,6 +950,7 @@ pts <- terra::vect(
   crs = "EPSG:4326"
 )
 
+summary(pts [ ,])
 
 env_files <- list.files("data/raster_sca", pattern = "\\.tif$", full.names = TRUE)
 env_sca <- lapply(env_files, terra::rast)
@@ -800,43 +965,76 @@ sp_cv <- cv_spatial(
   x = pts,
   r = env_sca,
   k = 5,
-  size = 300000,      # 200 km
+  size = 200000,      # 200 km
   selection = "random",
   iteration = 100
 )
+
+
+knn <- cv_knndm(
+    x = pts,
+    column = "bg_flag", # optionally prefer class-complete folds
+    r = env_sca, # prediction area, or use pred_points/model_domain
+    k = 5,
+    space = "geographical",
+    clustering = "hierarchical",
+    keep_blocks = TRUE,
+    nk_len = 100,
+    #num_sample = 100000,
+    sampling = "random",
+    balance = TRUE,
+    #presence_bg = is_po,
+    report = TRUE  
+)
+
+knn <- cv_knndm(
+    x = pts,
+    column = "bg_flag", # optionally prefer class-complete folds
+    r = env_sca, # prediction area, or use pred_points/model_domain
+    k = 5,
+    space = "geographical",
+    clustering = "hierarchical",
+    keep_blocks = TRUE,
+    nk_len = 100,
+    sampling = "random",
+    balance = TRUE,
+    report = TRUE  
+)
+
+knn
+
+cv_plot(knn, pts, combine_folds = TRUE,
+bg_alpha = TRUE)
+
+folds <- knn$folds_ids
+
+
+
+
 
 ?cv_spatial
 plot(sp_cv)
 
 plot(sp_cv, pts, combine_folds = TRUE)
 
-community_end_bg$fold <- sp_cv$folds_ids
-head(community_end_bg$fold)
+folds_df <- data.frame(fold_id = folds)
 
-write.csv(
-    community_end_bg,
-    "data/community_end_bg_spatialCV.csv",
-    row.names = FALSE
-)
+
+write.csv(folds_df, "folds.csv", row.names = FALSE)
+
+head(folds_df)
+
+
 
 cv_spatial_autocor(
     r = env_sca
 )
 
+
 names(env_sca)
 crs(env_sca)
 res(env_sca)
 
-pred_end_bg <- read.csv("data/pred_end_bg.csv")
-
-pred_end_bg$fold <- sp_cv$folds_ids
-
-head(pred_end_bg)
-
-write.csv(
-    pred_end_bg,
-    "data/pred_end_bg_spatialCV.csv",
-    row.names = FALSE
-)
 
 ### use it  in 
+
