@@ -1,0 +1,23 @@
+# Ignore Word temp files
+~$*
+*.tmp
+
+# Ignore Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
+# Ignore the nested repository
+deepmaxent/
+
+# If you don't want big data files on GitHub, ignore them:
+data/
+Revisied_01/
+Revisied_02/
+Figures/
+backup_code/
+predicted_sp_map/
+outputs/
+SDM_spatial_CV_results/
+SDM_spatial_CV_repository_models/
+03_output_rasters/
+extra_files/
+*.rar
