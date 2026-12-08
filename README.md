@@ -29,13 +29,13 @@ The scripts/ folder contains the code used to prepare the data, train and evalua
 Scripts should be run in the order described in scripts/README.md. The required software, packages, and relevant settings are also documented there.
 
 ***
-Output rasters
+## Output rasters
 
 The output rasters including the final spatial prediction outputs generated in the study is available on the Zenodo repository: 
 10.5281/zenodo.22797361
 
 
-Citation
+## Citation
 
 If you use the data or code from this repository, please cite the associated publication:
 
@@ -45,7 +45,7 @@ Repository DOI: 10.5281/zenodo.22797361
 
 ***
 
-Contact
+## Contact
 
 For questions about the data or code, please contact the corresponding author:
 
@@ -53,7 +53,7 @@ s.ramzi91@gmail.com
 
 ***
 
-01_Data/
+## 01_Data/
 This folder contains the datasets used for model development and spatial predictions in the study.
 
 Files and contents
@@ -96,9 +96,7 @@ For access to the original dataset (data_End_LF.csv), please contact the corresp
 
 *** 
 
-02_Scripts/
-
-## Climate-driven floristic homogenization threatens a global biodiversity darkspot
+## 02_Scripts/
 
 This repository contains the R scripts and Python notebooks used for data preparation, model development, evaluation, spatial analyses, and generation of the figures and supplementary materials presented in the study.
 
