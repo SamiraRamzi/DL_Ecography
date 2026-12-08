@@ -1,4 +1,3 @@
-Climate-driven floristic homogenization threatens a global biodiversity darkspot
 
 Overview
 
@@ -7,6 +6,8 @@ This repository contains the data and scripts associated with the study:
 Climate-driven floristic homogenization threatens a global biodiversity darkspot
 
 The study uses a multi-species deep-learning framework to model the distributions of endemic vascular plant taxa in Iran and investigate potential changes in species richness and floristic composition under future climate conditions.
+
+***
 
 The repository is organised into two main folders:
 
